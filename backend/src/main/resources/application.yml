@@ -1,0 +1,14 @@
+
+spring:
+  profiles:
+    active: dev
+  application:
+    name: supplier-recruit-manage
+
+server:
+  port: 8080
+
+logging:
+  level:
+    com.recruit.manage: debug
+    com.baomidou.mybatisplus: debug

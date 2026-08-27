@@ -1,0 +1,29 @@
+
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/recruit_dev?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    username: recruit_app
+    password: recruit@123
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+file:
+  upload-dir: /Users/changhaibing/Documents/代码文件/applicantTrackingSystem/uploads
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      table-underline: true
+  mapper-locations: classpath:/mapper/*.xml
+
+logging:
+  level:
+    com.recruit.manage: debug
+    com.baomidou.mybatisplus: debug

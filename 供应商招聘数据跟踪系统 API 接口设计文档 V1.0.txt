@@ -1,0 +1,157 @@
+供应商招聘数据跟踪系统
+API 接口设计文档 V1.0
+1 接口通用规范
+请求协议：HTTP/HTTPS
+请求方式：GET 查询、POST 新增 / 提交 / 导入、PUT 修改、DELETE 删除
+身份鉴权：请求 Header 携带 Token: xxx
+数据隔离：所有查询接口后端自动根据当前登录用户过滤供应商数据，前端无需传供应商 ID
+时间格式：yyyy-MM-dd /yyyy-MM-dd HH:mm:ss
+分页统一参数：pageNum、pageSize
+2 通用统一返回格式
+{
+  "code": 200, // 200成功 500业务异常 401未登录 403无权限
+  "msg": "操作成功",
+  "data": {}, // 业务数据
+  "total": 0  // 分页总条数
+}
+3 接口模块划分
+模块 1：登录认证接口
+POST /api/auth/login 账号密码登录 入参：username、password
+POST /api/auth/smsCode 获取短信验证码 入参：phone
+POST /api/auth/smsLogin 短信验证码登录 入参：phone、code
+POST /api/auth/resetPwd 自助重置密码 入参：phone、code、newPassword
+GET /api/auth/logout 退出登录
+模块 2：供应商管理接口
+POST /api/supplier/register 供应商自主注册
+GET /api/supplier/register/list 管理员查看注册列表
+PUT /api/supplier/audit 审核注册（通过 / 驳回）
+POST /api/supplier/add 管理员手动新增供应商
+GET /api/supplier/list 供应商列表查询
+PUT /api/supplier/update 编辑供应商信息（修改名称、联系人、联系方式）
+PUT /api/supplier/status 启用 / 禁用供应商账号
+GET /api/supplier/selfInfo 供应商查看自身信息
+模块 3：岗位基础信息接口（仅管理员可编辑）
+GET /api/pool/list 获取资源池分类
+POST /api/job/add 新增岗位
+PUT /api/job/update 修改岗位
+POST /api/job/batchEdit 批量编辑岗位（支持多条岗位基础信息同时修改）
+POST /api/job/batchImport 批量导入岗位 Excel
+GET /api/job/list 岗位列表查询（供应商仅查看）
+GET /api/job/detail 岗位详情
+模块 4：合同管理接口（供应商新增）
+POST /api/contract/add 新增合同（入参：contractNo-合同编号）
+GET /api/contract/list 当前供应商合同列表
+说明：contractId为合同表自增主键ID，contractNo为业务合同编号，两者区分使用
+模块 5：填报草稿接口
+POST /api/draft/save 保存草稿
+GET /api/draft/getByJob 根据岗位查询草稿
+DELETE /api/draft/delete 删除草稿
+模块 6：招聘正式填报接口
+POST /api/recruit/submit 提交填报数据（提交后锁定）
+GET /api/recruit/list 当期填报数据列表
+GET /api/recruit/detail 填报详情
+GET /api/recruit/quickFilter/last30Days 快捷筛选：近30天填报数据
+GET /api/recruit/quickFilter/noEntry 快捷筛选：未入场岗位（entryNum=0）
+GET /api/recruit/quickFilter/xinchuang 快捷筛选：信创岗位（isXinchuang=1）
+POST /api/recruit/batchImport 批量导入历史 Excel 台账
+GET /api/recruit/importError 下载导入错误日志文件
+GET /api/recruit/archiveList 归档数据独立查询
+模块 7：查询、汇总、图表接口
+GET /api/stat/overview 甲方全局大盘总数据
+GET /api/stat/supplier 按供应商汇总
+GET /api/stat/pool 按资源池汇总
+GET /api/stat/xinchuang 按信创 / 非信创汇总
+GET /api/stat/contract 按合同汇总
+GET /api/stat/month 按月季度年度汇总
+GET /api/chart/supplierCv 供应商投递柱状图数据
+GET /api/chart/rateLine 转化率折线图
+GET /api/chart/poolEntryPie 资源池入场饼图
+GET /api/chart/monthTrend 月度趋势图
+GET /api/chart/drillDown 图表下钻明细接口
+模块 8：导出打印接口
+GET /api/excel/exportDetail 导出明细报表
+GET /api/excel/exportStat 导出汇总报表
+GET /api/excel/getTemplate 下载导入模板
+POST /api/template/save 超级管理员保存自定义 Excel 表头模板
+模块 9：预警消息接口
+GET /api/warnMsg/list 消息列表
+PUT /api/warnMsg/read 标记已读
+GET /api/config/warn 获取预警阈值配置
+PUT /api/config/warn 更新预警阈值（仅超级管理员）
+模块 10：操作日志接口
+GET /api/log/operList 当期日志查询
+GET /api/log/archiveList 归档日志查询
+GET /api/log/export 日志 Excel 导出
+模块 11：数据归档接口（超级管理员）
+POST /api/archive/recruit 按月 / 年归档招聘数据
+模块 12：系统全局配置接口
+GET /api/config/all 获取全部系统配置
+PUT /api/config/update 修改配置（消息留存、日志周期）
+模块 13：管理员全局数据维护接口
+PUT /api/admin/recruit/update 全局修改填报数据
+DELETE /api/admin/recruit/delete 删除填报数据
+POST /api/admin/recruit/batchEdit 批量修正数据
+模块 14：角色权限管理接口（仅超级管理员）
+GET /api/role/list 获取角色列表
+POST /api/role/add 新增角色
+PUT /api/role/update 修改角色
+DELETE /api/role/delete 删除角色
+POST /api/role/assignMenu 分配角色菜单权限
+POST /api/user/assignRole 分配用户角色
+4 核心接口示例（填报提交）
+请求：POST /api/recruit/submit
+Header: Token:xxx 入参 Body：
+{
+  "jobId": 1001,
+  "contractId": 2001,
+  "sendCvNum": 10,
+  "planPassNum": 6,
+  "deptReviewPassNum": 4,
+  "avgDaysToInterview": 7,
+  "interviewPassNum": 2,
+  "entryNum": 1,
+  "remark": "张三，面试流程正常"
+}
+说明：supplierId由后端拦截器根据当前登录用户自动填充，前端无需传递。
+字段命名说明：
+- deptReviewPassNum：用人复筛通过量（组织面试人数），对应BRD需求指标
+- avgDaysToInterview：平均耗时(天)，用人复筛通过至组织面试间隔天数，对应BRD需求指标
+返回成功：
+{
+  "code":200,
+  "msg":"提交成功",
+  "data":{
+    "dataId":5001
+  }
+}
+5 数据隔离拦截说明
+所有查询类接口无需前端传递 supplierId，后端拦截器自动从当前登录用户读取 supplierId：
+供应商角色：自动拼接 where supplier_id = 当前 ID
+管理员角色：无过滤，查询全量数据 实现完全数据隔离，避免越权查询漏洞。
+
+6 字段命名映射表（API与数据库）
+| BRD需求指标名 | API参数名 | 数据库字段名 | 说明 |
+| :--- | :--- | :--- | :--- |
+| 简历投递量 | sendCvNum | send_cv_num | - |
+| 企划初筛通过量 | planPassNum | plan_pass_num | - |
+| 用人复筛通过量（组织面试人数） | deptReviewPassNum | dept_pass_num | - |
+| 平均耗时(天) | avgDaysToInterview | interview_day | 用人复筛通过至组织面试间隔天数 |
+| 面试通过人数 | interviewPassNum | interview_pass_num | - |
+| 实际入场人数 | entryNum | entry_num | - |
+| 备注说明 | remark | remark | - |
+
+7 查询接口通用筛选参数
+GET /api/recruit/list 支持筛选参数：jobCode(岗位编码)、poolId(资源池ID)、isXinchuang(是否信创)、supplierName(供应商名称)、contractId(合同ID)、startDate(开始时间)、endDate(结束时间)
+GET /api/job/list 支持筛选参数：jobCode(岗位编码)、poolId(资源池ID)、isXinchuang(是否信创)、supplierName(供应商名称)、publishDateStart、publishDateEnd
+
+8 系统配置预置值
+sys_config表预置配置项：
+- warn_no_cv_days: 7 (岗位无简历预警天数)
+- warn_min_entry_rate: 0.3 (最低入场率阈值30%)
+- warn_min_response_rate: 0.5 (最低岗位响应率阈值50%)
+- msg_keep_days: 30 (站内消息保留天数)
+- log_keep_year: 1 (日志存储年限)
+
+9 操作日志格式说明
+日志记录字段：操作人ID、操作人账号、操作时间、操作IP、操作类型(登录/新增/修改/删除/导入/导出)、操作描述、变更前JSON数据、变更后JSON数据
+登录日志示例：{"oper_type":"登录","oper_content":"用户登录系统","before_data":"{}","after_data":"{\"userId\":1,\"username\":\"admin\"}"}

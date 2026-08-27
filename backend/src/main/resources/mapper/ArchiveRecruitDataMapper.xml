@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.recruit.manage.mapper.ArchiveRecruitDataMapper">
+
+    <!-- 归档招聘数据表（只读） -->
+    <!-- 注意：此表为只读表，存储归档历史招聘数据，不允许修改 -->
+
+    <!-- 基础查询字段 -->
+    <sql id="Base_Column_List">
+        data_id, supplier_id, job_id, contract_id, send_cv_num, plan_pass_num,
+        dept_pass_num, interview_day, interview_pass_num, entry_num, remark,
+        create_user, create_time, update_time, archive_tag
+    </sql>
+
+    <!-- 按供应商ID查询归档数据 -->
+    <select id="selectBySupplierId" resultType="com.recruit.manage.entity.ArchiveRecruitData">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM archive_recruit_data
+        WHERE supplier_id = #{supplierId}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 按岗位ID查询归档数据 -->
+    <select id="selectByJobId" resultType="com.recruit.manage.entity.ArchiveRecruitData">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM archive_recruit_data
+        WHERE job_id = #{jobId}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 按时间范围查询归档数据 -->
+    <select id="selectByTimeRange" resultType="com.recruit.manage.entity.ArchiveRecruitData">
+        SELECT
+        <include refid="Base_Column_List"/>
+        FROM archive_recruit_data
+        WHERE create_time BETWEEN #{startTime} AND #{endTime}
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 统计供应商归档数据量 -->
+    <select id="countBySupplierId" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM archive_recruit_data
+        WHERE supplier_id = #{supplierId}
+    </select>
+
+    <!-- ========== 自定义SQL扩展位 ========== -->
+    <!-- 在此处添加自定义查询SQL -->
+
+</mapper>

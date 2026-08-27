@@ -1,0 +1,213 @@
+1 ER 实体关系说明
+实体清单：
+sys_user 用户表（超级管理员、普通管理员、供应商账号）
+sys_role 角色表
+sys_user_role 用户角色关联表
+sys_menu 菜单权限表
+supplier_info 供应商信息表
+supplier_register 供应商注册申请表
+resource_pool 资源池分类表
+job_info 岗位基础信息表（甲方维护）
+contract_info 供应商合同表
+recruit_data 招聘填报主表（当期业务数据）
+recruit_draft 填报草稿表
+sys_warn_msg 站内预警消息表
+sys_oper_log 当期操作日志表
+archive_recruit_data 归档招聘数据表
+archive_oper_log 归档操作日志表
+sys_excel_template Excel 模板配置表
+sys_config 系统全局配置表（预警阈值、消息周期、日志周期）
+核心关系说明
+一个供应商对应一条 sys_user 账号（1:1）；
+一条 job_info 岗位可被多个 supplier 填报多条 recruit_data（一对多）；
+一个 supplier 可绑定多条 contract_info 合同（一对多）；
+一条 recruit_data 关联一个岗位、一个供应商、一份合同；
+归档表与当期表结构完全一致，数据隔离存储。
+字段存储说明：
+- 合同编号（contract_no）存储在contract_info表中，非岗位基础维度，由供应商自主录入并通过recruit_data.contract_id关联；
+- BRD中"合同编号"作为填报维度，指供应商填报时选择已录入的合同，而非岗位属性。
+2 完整数据表结构（MySQL）
+2.1 sys_role 角色表
+CREATE TABLE sys_role (
+  role_id BIGINT PRIMARY KEY AUTO_INCREMENT COMMENT '角色ID',
+  role_name VARCHAR(50) NOT NULL COMMENT '角色名称：超级管理员/普通管理员/供应商',
+  role_code VARCHAR(30) UNIQUE NOT NULL COMMENT '角色编码',
+  create_time DATETIME DEFAULT NOW(),
+  update_time DATETIME DEFAULT NOW(),
+  remark VARCHAR(200) COMMENT '备注'
+) COMMENT '系统角色表';
+2.2 sys_user 用户表
+CREATE TABLE sys_user (
+  user_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  supplier_id BIGINT NULL COMMENT '关联供应商ID，管理员为null',
+  username VARCHAR(50) UNIQUE NOT NULL COMMENT '登录账号',
+  password VARCHAR(100) NOT NULL COMMENT '加密密码',
+  phone VARCHAR(20) COMMENT '手机号（短信验证码）',
+  real_name VARCHAR(50) COMMENT '姓名',
+  status TINYINT NOT NULL DEFAULT 1 COMMENT '0禁用 1正常',
+  last_login_time DATETIME COMMENT '最后登录时间',
+  create_time DATETIME DEFAULT NOW(),
+  update_time DATETIME DEFAULT NOW()
+) COMMENT '系统用户账号表';
+2.3 sys_user_role 用户角色关联表
+CREATE TABLE sys_user_role (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  user_id BIGINT NOT NULL,
+  role_id BIGINT NOT NULL,
+  UNIQUE uk_user_role(user_id, role_id)
+) COMMENT '用户角色中间表';
+2.4 sys_menu 菜单权限表
+CREATE TABLE sys_menu (
+  menu_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  parent_id BIGINT DEFAULT 0 COMMENT '父菜单ID',
+  menu_name VARCHAR(100) NOT NULL,
+  menu_type TINYINT COMMENT '1菜单 2按钮',
+  perms VARCHAR(200) COMMENT '权限标识',
+  sort INT DEFAULT 0,
+  create_time DATETIME DEFAULT NOW()
+) COMMENT '菜单按钮权限表';
+2.5 supplier_info 供应商信息表
+CREATE TABLE supplier_info (
+  supplier_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  supplier_name VARCHAR(100) NOT NULL COMMENT '供应商全称',
+  contact_name VARCHAR(50) COMMENT '联系人',
+  contact_phone VARCHAR(20) COMMENT '联系电话',
+  audit_status TINYINT NOT NULL DEFAULT 1 COMMENT '0待审核 1已通过 2驳回',
+  status TINYINT NOT NULL DEFAULT 1 COMMENT '0禁用 1正常',
+  create_time DATETIME DEFAULT NOW(),
+  update_time DATETIME DEFAULT NOW()
+) COMMENT '供应商基础信息';
+2.6 supplier_register 供应商注册申请表
+CREATE TABLE supplier_register (
+  reg_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  supplier_name VARCHAR(100) NOT NULL,
+  contact_name VARCHAR(50),
+  contact_phone VARCHAR(20),
+  username VARCHAR(50) NOT NULL COMMENT '注册账号',
+  password VARCHAR(100) NOT NULL,
+  audit_status TINYINT DEFAULT 0 COMMENT '0待审核 1通过 2驳回',
+  audit_remark VARCHAR(200),
+  create_time DATETIME DEFAULT NOW()
+) COMMENT '供应商自主注册申请表';
+2.7 resource_pool 资源池分类表
+CREATE TABLE resource_pool (
+  pool_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  pool_name VARCHAR(100) NOT NULL COMMENT '资源池类别名称',
+  create_time DATETIME DEFAULT NOW()
+) COMMENT '资源池分类';
+2.8 job_info 岗位基础信息表（甲方维护）
+CREATE TABLE job_info (
+  job_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  pool_id BIGINT NOT NULL COMMENT '资源池ID',
+  job_code VARCHAR(50) UNIQUE NOT NULL COMMENT '岗位编码',
+  is_xinchuang TINYINT NOT NULL DEFAULT 0 COMMENT '0否 1是信创',
+  publish_date DATE NOT NULL COMMENT '岗位发布时间',
+  supplier_name VARCHAR(100) COMMENT '供应商名称',
+  remark VARCHAR(200) COMMENT '岗位备注',
+  create_time DATETIME DEFAULT NOW(),
+  update_time DATETIME DEFAULT NOW()
+) COMMENT '岗位基础信息表';
+CREATE INDEX idx_pool_xc ON job_info(pool_id,is_xinchuang);
+CREATE INDEX idx_publish_date ON job_info(publish_date);
+CREATE INDEX idx_supplier_name ON job_info(supplier_name);
+2.9 contract_info 供应商合同表
+CREATE TABLE contract_info (
+  contract_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  supplier_id BIGINT NOT NULL COMMENT '所属供应商',
+  contract_no VARCHAR(100) NOT NULL COMMENT '合同编号',
+  create_time DATETIME DEFAULT NOW()
+) COMMENT '供应商合同信息';
+CREATE INDEX idx_supplier ON contract_info(supplier_id);
+2.10 recruit_draft 填报草稿表
+CREATE TABLE recruit_draft (
+  draft_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  supplier_id BIGINT NOT NULL,
+  job_id BIGINT NOT NULL,
+  contract_id BIGINT NULL COMMENT '合同ID',
+  send_cv_num INT DEFAULT 0 COMMENT '简历投递量',
+  plan_pass_num INT DEFAULT 0 COMMENT '企划初筛通过量',
+  dept_pass_num INT DEFAULT 0 COMMENT '用人复筛通过量（组织面试人数）',
+  interview_day INT DEFAULT 0 COMMENT '平均耗时(天)，用人复筛通过至组织面试间隔天数',
+  interview_pass_num INT DEFAULT 0 COMMENT '面试通过人数',
+  entry_num INT DEFAULT 0 COMMENT '实际入场人数',
+  remark VARCHAR(500) COMMENT '说明',
+  create_time DATETIME DEFAULT NOW(),
+  update_time DATETIME DEFAULT NOW(),
+  UNIQUE uk_supplier_job(supplier_id,job_id)
+) COMMENT '供应商填报草稿';
+2.11 recruit_data 当期招聘填报主表
+CREATE TABLE recruit_data (
+  data_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  supplier_id BIGINT NOT NULL COMMENT '供应商ID',
+  job_id BIGINT NOT NULL COMMENT '岗位ID',
+  contract_id BIGINT NULL COMMENT '合同ID，供应商可自主录入，未录入时可为空',
+  send_cv_num INT NOT NULL DEFAULT 0 COMMENT '简历投递量',
+  plan_pass_num INT NOT NULL DEFAULT 0 COMMENT '企划初筛通过量',
+  dept_pass_num INT NOT NULL DEFAULT 0 COMMENT '用人复筛通过量（组织面试人数）',
+  interview_day INT NOT NULL DEFAULT 0 COMMENT '平均耗时(天)，用人复筛通过至组织面试间隔天数',
+  interview_pass_num INT NOT NULL DEFAULT 0 COMMENT '面试通过人数',
+  entry_num INT NOT NULL DEFAULT 0 COMMENT '实际入场人数',
+  remark VARCHAR(500) COMMENT '备注说明',
+  create_user BIGINT NOT NULL COMMENT '填报人ID',
+  create_time DATETIME DEFAULT NOW(),
+  update_time DATETIME DEFAULT NOW(),
+  archive_tag TINYINT DEFAULT 0 COMMENT '0未归档 1已归档'
+) COMMENT '当期招聘填报数据主表';
+CREATE INDEX idx_supplier_job ON recruit_data(supplier_id,job_id);
+CREATE INDEX idx_job_date ON recruit_data(job_id,create_time);
+CREATE INDEX idx_archive_tag ON recruit_data(archive_tag);
+2.12 archive_recruit_data 归档招聘数据表（结构同 recruit_data）
+CREATE TABLE archive_recruit_data LIKE recruit_data;
+ALTER TABLE archive_recruit_data ADD UNIQUE uk_archive_data(data_id);
+COMMENT='归档历史招聘数据，只读不可修改';
+2.13 sys_warn_msg 站内预警消息表
+CREATE TABLE sys_warn_msg (
+  msg_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  receive_user_id BIGINT NOT NULL COMMENT '接收用户ID',
+  msg_title VARCHAR(100) NOT NULL,
+  msg_content VARCHAR(500) NOT NULL,
+  read_tag TINYINT DEFAULT 0 COMMENT '0未读 1已读',
+  expire_time DATETIME COMMENT '消息过期清理时间',
+  create_time DATETIME DEFAULT NOW()
+) COMMENT '站内预警消息';
+CREATE INDEX idx_user_read ON sys_warn_msg(receive_user_id,read_tag);
+2.14 sys_oper_log 当期操作日志表
+CREATE TABLE sys_oper_log (
+  log_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  oper_user_id BIGINT NOT NULL COMMENT '操作人ID',
+  oper_username VARCHAR(50) NOT NULL,
+  oper_ip VARCHAR(50) COMMENT '操作IP',
+  oper_type VARCHAR(30) NOT NULL COMMENT '登录/新增/修改/删除/导入/导出',
+  oper_content VARCHAR(1000) COMMENT '操作描述',
+  before_data TEXT COMMENT '变更前JSON',
+  after_data TEXT COMMENT '变更后JSON',
+  create_time DATETIME DEFAULT NOW(),
+  archive_tag TINYINT DEFAULT 0 COMMENT '0当期 1已归档'
+) COMMENT '当期操作日志';
+CREATE INDEX idx_oper_time ON sys_oper_log(create_time);
+2.15 archive_oper_log 归档操作日志表
+CREATE TABLE archive_oper_log LIKE sys_oper_log;
+COMMENT='满1年自动迁移归档日志，仅查询';
+2.16 sys_excel_template Excel 模板配置表
+CREATE TABLE sys_excel_template (
+  template_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  template_type TINYINT NOT NULL COMMENT '1导入模板 2导出报表模板',
+  template_name VARCHAR(100) NOT NULL,
+  header_json TEXT NOT NULL COMMENT '表头字段配置JSON',
+  create_time DATETIME DEFAULT NOW(),
+  update_time DATETIME DEFAULT NOW()
+) COMMENT 'Excel导入导出自定义模板';
+2.17 sys_config 系统全局配置表
+CREATE TABLE sys_config (
+  config_id BIGINT PRIMARY KEY AUTO_INCREMENT,
+  config_key VARCHAR(50) UNIQUE NOT NULL,
+  config_value VARCHAR(500) NOT NULL,
+  config_name VARCHAR(100) NOT NULL COMMENT '配置名称',
+  remark VARCHAR(200)
+) COMMENT '系统全局参数配置';
+-- 预置key：
+-- warn_no_cv_days 岗位无简历预警天数
+-- warn_min_entry_rate 最低入场率阈值
+-- warn_min_response_rate 最低岗位响应率阈值
+-- msg_keep_days 站内消息保留天数
+-- log_keep_year 日志存储年限固定1
